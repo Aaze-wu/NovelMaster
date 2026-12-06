@@ -28,9 +28,16 @@ def main():
     #      而后者在**导入期**就做旧数据目录迁移和建目录，那些副作用不能让
     #      一个马上就要退出的进程去碰。
     # 下面几个 import 因此都写在函数里，而不是模块顶部。
-    from single_instance import SingleInstance
+    from single_instance import APP_ID, APP_ID_DEV, SingleInstance
 
-    guard = SingleInstance()
+    # 发行版和「直接跑脚本」用两套互斥体 / 管道名。否则开发时一边跑着
+    # ``python NovelMaster.py``、一边开着装好的发行版，后启动的那一个会被
+    # 当成「重复启动」直接退出（甚至把发行版窗口叫到前台）—— 调试时看
+    # 起来就是「脚本根本没启动」。
+    # 判据用「是否被冻结成可执行文件」，**不能**用 DEBUG_MODE：正式安装包
+    # 也经常不带 --debug 参数，两者会撞名。
+    packaged = bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
+    guard = SingleInstance(APP_ID if packaged else APP_ID_DEV)
     if not guard.claim():
         # 已经有一个实例在跑：把它叫回前台，然后安静退出
         guard.wake_primary()

@@ -4,7 +4,7 @@
 常驻在正文下方（不弹窗、不遮挡正文），一眼能看到当前进度：
 
     [朗读] [停止] | [上一句] [下一句] | 语速[正常] 音量[————] |
-    ☑自动读下一章 ☑跟随高亮 定时[不定时▾]      剩余 12:34 第 3/128 句 [▾]
+    ☑自动读下一章 ☑跟随高亮 定时[不定时▾]      剩余 12:34 第 3/128 句 [浮窗] [▾]
 
 控件只用 QPushButton / QComboBox / QCheckBox / QLabel / QSlider —— 这几种
 :mod:`enm.ui.theme_qss` 里都已经有配色规则，所以朗读条在深浅主题下都不会
@@ -15,7 +15,8 @@
 
 右边那个 ``[▾]`` 是收起按钮，收起后只剩一行状态（``朗读中 · 第 3/128 句``
 与倒计时），给「正文想多看两行、但朗读不能停」的场合让出纵向空间。
-收起状态记在配置里。
+收起状态记在配置里。它左边那个 ``[浮窗]`` 是朗读浮窗的开关，**故意不跟着
+收起**：收起朗读条的目的就是省空间，人往往就是这时候才需要浮窗。
 
 ⚠️ 朗读条自己**不掌握定时**：下拉框只把用户的选择报出去（
 :attr:`timer_changed` / :attr:`custom_timer_requested`），真正计时的是主窗口
@@ -107,6 +108,8 @@ class TtsBar(QWidget):
     collapsed_changed = pyqtSignal(bool)
     #: 定时选择变化：0 = 不定时 / 正数 = 分钟数 / :data:`TIMER_CHAPTER`
     timer_changed = pyqtSignal(int)
+    #: 用户点了「浮窗」按钮：``True`` 打开、``False`` 关掉（状态由主窗口回灌）
+    overlay_toggled = pyqtSignal(bool)
     #: 用户选了「自定义…」那一项，请主窗口去问一个分钟数（问完用
     #: :meth:`set_timer` 回灌结果；取消就不要回灌，下拉框会自己还原）
     custom_timer_requested = pyqtSignal()
@@ -185,6 +188,14 @@ class TtsBar(QWidget):
         self.collapse_btn.setFixedWidth(28)
         self.collapse_btn.clicked.connect(self._on_collapse_clicked)
 
+        # 朗读浮窗开关（可勾选：按下时浮窗正在显示）。放在收起按钮左边、
+        # **不进** _collapsible —— 收起朗读条就是为了省空间，而那时候往往
+        # 正好需要浮窗把当前句顶在桌面上
+        self.overlay_btn = QPushButton()
+        self.overlay_btn.setCheckable(True)
+        self.overlay_btn.setMinimumWidth(44)
+        self.overlay_btn.toggled.connect(self.overlay_toggled.emit)
+
         layout.addWidget(self.play_btn)
         layout.addWidget(self.stop_btn)
         layout.addWidget(self.previous_btn)
@@ -200,6 +211,7 @@ class TtsBar(QWidget):
         layout.addStretch()
         layout.addWidget(self.timer_status_label)
         layout.addWidget(self.status_label)
+        layout.addWidget(self.overlay_btn)
         layout.addWidget(self.collapse_btn)
 
         #: 收起时要藏起来的控件（顺序即布局顺序，方便对照）
@@ -218,6 +230,7 @@ class TtsBar(QWidget):
         self._bind(self.auto_next_check, "tts.auto_next_chapter")
         self._bind(self.highlight_check, "tts.highlight")
         self._bind(self.timer_label, "tts.timer.label")
+        self._bind(self.overlay_btn, "tts.overlay.button")
         self._refresh_play_text()
         self._refresh_rate_items()
         self._refresh_timer_items()
@@ -466,8 +479,19 @@ class TtsBar(QWidget):
                        self.next_btn, self.rate_label, self.rate_combo,
                        self.volume_label, self.volume_slider,
                        self.auto_next_check, self.highlight_check,
-                       self.timer_label, self.timer_combo):
+                       self.timer_label, self.timer_combo, self.overlay_btn):
             widget.setEnabled(bool(available))
+
+    def set_overlay_active(self, active):
+        """同步「浮窗现在开着没有」（阻塞信号，避免又绕回去开关一次）"""
+        active = bool(active)
+        if self.overlay_btn.isChecked() == active:
+            return
+        blocked = self.overlay_btn.blockSignals(True)
+        try:
+            self.overlay_btn.setChecked(active)
+        finally:
+            self.overlay_btn.blockSignals(blocked)
 
     def shortcut_widgets(self):
         """``快捷键动作 id → 控件``，供主窗口挂快捷键提示"""

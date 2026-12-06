@@ -61,6 +61,15 @@
     "select_all": "全选",
     "tts_auto_next": "读完自动读下一章",
     "tts_highlight": "朗读时高亮当前句",
+    "tts_overlay": "朗读浮窗",
+    "tts_overlay_show": "显示朗读浮窗",
+    "tts_overlay_context": "显示上下文（前后句）",
+    "tts_overlay_click_through": "鼠标穿透（点击不挡下面窗口）",
+    "tts_overlay_font_up": "浮窗字号增大",
+    "tts_overlay_font_down": "浮窗字号减小",
+    "tts_overlay_opacity_up": "浮窗更不透明",
+    "tts_overlay_opacity_down": "浮窗更透明",
+    "tts_overlay_settings": "浮窗设置…",
     "settings": "设置",
     "theme": "主题",
     "theme_light": "浅色主题",
@@ -170,6 +179,20 @@
     "stop": "停止",
     "previous_sentence": "上一句",
     "next_sentence": "下一句",
+    "overlay": {
+      "idle": "（还没有朗读内容）",
+      "close": "关闭浮窗",
+      "button": "浮窗",
+      "settings_title": "浮窗设置",
+      "settings_hint": "这些设置只影响朗读浮窗，改完点「确定」立即生效。宽度太窄时长句子会自动折行。",
+      "field_font_size": "正文字号:",
+      "field_width": "浮窗宽度:",
+      "field_opacity": "不透明度:",
+      "field_context": "显示前后各一句",
+      "field_click_through": "鼠标穿透",
+      "click_through_hint": "开了鼠标穿透之后，浮窗收不到点击也收不到右键（点击会落到下面窗口上）。要关回来请用「朗读」菜单里的同名勾选，或按 Ctrl+Alt+L。",
+      "hint": "拖动可以移位置；右键可以调字号、透明度、穿透，也可以关掉浮窗"
+    },
     "rate": {
       "label": "语速",
       "very_slow": "很慢",
@@ -478,6 +501,10 @@
       "tts_range_chapters": {
         "label": "指定起止章节",
         "hint": "弹窗选两章，从起始章连读到结束章末尾（默认未绑定）"
+      },
+      "tts_overlay_toggle": {
+        "label": "显示/隐藏朗读浮窗",
+        "hint": "浮窗开了鼠标穿透时也能用它关回来"
       },
       "view_toggle_sidebar": {
         "label": "显示/隐藏章节列表",

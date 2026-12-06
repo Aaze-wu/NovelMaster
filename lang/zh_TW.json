@@ -61,6 +61,15 @@
     "select_all": "全選",
     "tts_auto_next": "讀完自動讀下一章",
     "tts_highlight": "朗讀時高亮目前句",
+    "tts_overlay": "朗讀浮窗",
+    "tts_overlay_show": "顯示朗讀浮窗",
+    "tts_overlay_context": "顯示上下文（前後句）",
+    "tts_overlay_click_through": "滑鼠穿透（點擊不擋下層視窗）",
+    "tts_overlay_font_up": "浮窗字型放大",
+    "tts_overlay_font_down": "浮窗字型縮小",
+    "tts_overlay_opacity_up": "浮窗更不透明",
+    "tts_overlay_opacity_down": "浮窗更透明",
+    "tts_overlay_settings": "浮窗設定…",
     "settings": "設定",
     "theme": "主題",
     "theme_light": "淺色主題",
@@ -170,6 +179,20 @@
     "stop": "停止",
     "previous_sentence": "上一句",
     "next_sentence": "下一句",
+    "overlay": {
+      "idle": "（還沒有朗讀內容）",
+      "close": "關閉浮窗",
+      "button": "浮窗",
+      "settings_title": "浮窗設定",
+      "settings_hint": "這些設定只影響朗讀浮窗，改完按「確定」立即生效。寬度太窄時長句子會自動換行。",
+      "field_font_size": "正文字型大小:",
+      "field_width": "浮窗寬度:",
+      "field_opacity": "不透明度:",
+      "field_context": "顯示前後各一句",
+      "field_click_through": "滑鼠穿透",
+      "click_through_hint": "開啟滑鼠穿透後，浮窗收不到點擊也收不到右鍵（點擊會落到下層視窗）。要關回來請用「朗讀」選單裡的同名勾選，或按 Ctrl+Alt+L。",
+      "hint": "拖曳可以移位置；按右鍵可以調字型、透明度、穿透，也可以關掉浮窗"
+    },
     "rate": {
       "label": "語速",
       "very_slow": "很慢",
@@ -478,6 +501,10 @@
       "tts_range_chapters": {
         "label": "指定起止章節",
         "hint": "彈視窗選兩章，從起始章連讀到結束章末尾（預設未綁定）"
+      },
+      "tts_overlay_toggle": {
+        "label": "顯示/隱藏朗讀浮窗",
+        "hint": "浮窗開了滑鼠穿透時也能用它關回來"
       },
       "view_toggle_sidebar": {
         "label": "顯示/隱藏章節清單",

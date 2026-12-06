@@ -61,6 +61,15 @@
     "select_all": "Select All",
     "tts_auto_next": "Continue to the Next Chapter",
     "tts_highlight": "Highlight the Current Sentence",
+    "tts_overlay": "Reading Overlay",
+    "tts_overlay_show": "Show the Reading Overlay",
+    "tts_overlay_context": "Show Surrounding Sentences",
+    "tts_overlay_click_through": "Click-Through (Clicks Reach the Window Below)",
+    "tts_overlay_font_up": "Overlay: Larger Text",
+    "tts_overlay_font_down": "Overlay: Smaller Text",
+    "tts_overlay_opacity_up": "Overlay: More Opaque",
+    "tts_overlay_opacity_down": "Overlay: More Transparent",
+    "tts_overlay_settings": "Overlay Settings…",
     "settings": "Settings",
     "theme": "Theme",
     "theme_light": "Light Theme",
@@ -170,6 +179,20 @@
     "stop": "Stop",
     "previous_sentence": "Previous",
     "next_sentence": "Next",
+    "overlay": {
+      "idle": "(nothing being read yet)",
+      "close": "Close Overlay",
+      "button": "Overlay",
+      "settings_title": "Overlay Settings",
+      "settings_hint": "These settings only affect the reading overlay and apply as soon as you press OK. Long sentences wrap automatically when the overlay is narrow.",
+      "field_font_size": "Text size:",
+      "field_width": "Width:",
+      "field_opacity": "Opacity:",
+      "field_context": "Show the sentences before and after",
+      "field_click_through": "Click-through",
+      "click_through_hint": "With click-through on, the overlay ignores both clicks and right-clicks (they go to the window underneath). To turn it off again, use the same checkbox in the Speech menu or press Ctrl+Alt+L.",
+      "hint": "Drag to move it; right-click to change text size, opacity, click-through, or close it"
+    },
     "rate": {
       "label": "Speed",
       "very_slow": "Slowest",
@@ -478,6 +501,10 @@
       "tts_range_chapters": {
         "label": "Read a Chapter Range",
         "hint": "Pick two chapters and read from the first through the end of the second (unbound by default)"
+      },
+      "tts_overlay_toggle": {
+        "label": "Show/Hide Reading Overlay",
+        "hint": "Works even when the overlay has click-through turned on"
       },
       "view_toggle_sidebar": {
         "label": "Show/Hide Chapter List",

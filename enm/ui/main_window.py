@@ -51,6 +51,9 @@ from .dialog_titlebar import install as install_dialog_titlebar_filter
 from .qt_translations import install as install_qt_translations
 from .reader_typography import apply_reader_typography
 from .shortcut_dialog import ShortcutSettingsDialog
+from .speech_overlay import (FONT_SIZE_DEFAULT, FONT_SIZE_STEP,
+                             OPACITY_DEFAULT, OPACITY_STEP, WIDTH_DEFAULT,
+                             SpeechOverlay)
 from .theme_dialog import describe_theme_errors, theme_display_label
 from .theme_manager_dialog import ThemeManagerDialog
 from .theme_qss import (SPLITTER_HANDLE_WIDTH, build_palette,
@@ -62,6 +65,7 @@ from .tts_bar import (RATE_PRESETS, TIMER_CHAPTER, TIMER_DEFAULT_MINUTES,
                       TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_OFF, TtsBar,
                       nearest_rate, quantize_volume)
 from .tts_model_dialog import TtsModelDialog
+from .tts_overlay_dialog import TtsOverlaySettingsDialog
 from .tts_pron_dialog import TtsPronDialog
 from .tts_range_dialog import SpeechRangeDialog
 from .tts_voice_dialog import TtsVoiceDialog, VoiceSnapshot
@@ -381,6 +385,26 @@ class NovelMaster(QMainWindow):
         self.tts_bar = TtsBar(self.reader_widget)
         self._connect_speech_bar()
         reader_layout.addWidget(self.tts_bar)
+
+        # 朗读浮窗（桌面歌词式置顶小窗，见 enm/ui/speech_overlay.py）。
+        # 父窗口传 None：挂成主窗口的子窗口的话，主窗口一收进托盘它就跟着不见，
+        # 而「主窗口藏起来还能看读哪一句」正是这个浮窗存在的理由。默认藏着，
+        # 只能从「朗读」菜单手动打开 —— 置顶窗口自己冒出来会挡住别人的东西。
+        self.tts_overlay = SpeechOverlay(
+            None,
+            font_size=self.config_manager.get("tts_overlay_font_size",
+                                             FONT_SIZE_DEFAULT),
+            opacity=self.config_manager.get("tts_overlay_opacity",
+                                           OPACITY_DEFAULT),
+            context_enabled=self.config_manager.get("tts_overlay_context",
+                                                   False),
+            click_through=self.config_manager.get("tts_overlay_click_through",
+                                                  False),
+            width=self.config_manager.get("tts_overlay_width",
+                                         WIDTH_DEFAULT))
+        self._connect_speech_overlay()
+        self.tts_overlay.apply_ui_theme(getattr(self, "_current_theme", None)
+                                         or {})
         
         # 控制按钮
         control_layout = QHBoxLayout()
@@ -1031,6 +1055,8 @@ class NovelMaster(QMainWindow):
         # 朗读条上的按钮 / 开关文案（「开始朗读」等不在 _text_bindings 里，
         # 它在朗读条内部自己管）
         self.tts_bar.retranslate()
+        # 朗读浮窗的按钮 / 提示文案（同样是它自己管）
+        self.tts_overlay.retranslate()
         # 手柄菜单项的提示（「已连接 / 未连接」是实时状态，走的是函数绑定，
         # 这里再补一次）
         self.refresh_gamepad_tip()
@@ -1164,6 +1190,41 @@ class NovelMaster(QMainWindow):
             "menu.tts_highlight", self.toggle_speech_highlight)
         self.speech_highlight_action.setCheckable(True)
         speech_menu.addAction(self.speech_highlight_action)
+
+        # 朗读浮窗（置顶小窗）：显示开关 + 显示内容 + 穿透 + 字号 / 透明度。
+        # 这几项都是即时生效的显示设置；要一次改好几个的话走下面那个「浮窗设置」
+        speech_menu.addSeparator()
+        self.tts_overlay_action = self.make_action(
+            "menu.tts_overlay_show", self.toggle_tts_overlay,
+            "tts.overlay_toggle", WINDOW)
+        self.tts_overlay_action.setCheckable(True)
+        speech_menu.addAction(self.tts_overlay_action)
+
+        self.tts_overlay_context_action = self.make_action(
+            "menu.tts_overlay_context", self.set_tts_overlay_context)
+        self.tts_overlay_context_action.setCheckable(True)
+        speech_menu.addAction(self.tts_overlay_context_action)
+
+        self.tts_overlay_click_action = self.make_action(
+            "menu.tts_overlay_click_through",
+            self.set_tts_overlay_click_through)
+        self.tts_overlay_click_action.setCheckable(True)
+        speech_menu.addAction(self.tts_overlay_click_action)
+
+        for key, step_target, step in (
+                ("menu.tts_overlay_font_up", self.step_tts_overlay_font, 1),
+                ("menu.tts_overlay_font_down", self.step_tts_overlay_font, -1),
+                ("menu.tts_overlay_opacity_up", self.step_tts_overlay_opacity, 1),
+                ("menu.tts_overlay_opacity_down",
+                 self.step_tts_overlay_opacity, -1)):
+            speech_menu.addAction(
+                self.make_action(key, lambda _checked=False, f=step_target,
+                                 s=step: f(s)))
+
+        # 上面那些加减档一次只能动一项，「浮窗设置」把它们排成一张表一次改完
+        self.tts_overlay_settings_action = self.make_action(
+            "menu.tts_overlay_settings", self.open_tts_overlay_dialog)
+        speech_menu.addAction(self.tts_overlay_settings_action)
         
         # 设置菜单
         settings_menu = self.add_menu(menubar, "menu.settings")
@@ -1672,6 +1733,11 @@ class NovelMaster(QMainWindow):
         # 高亮底色取自主题（highlight / selection / accent），换主题或改字号
         # 之后要重标一次，否则还留着上一套配色
         self.apply_speech_highlight(self._tts_highlight_index)
+        # 朗读浮窗是独立的顶层窗口，不跟主窗口的样式表走，得单独套一次；
+        # 它不在 restyle_open_dialogs 里处理——那里会跳过藏着的窗口
+        overlay = getattr(self, "tts_overlay", None)
+        if overlay is not None:
+            overlay.apply_ui_theme(theme)
         # 开着的对话框也要跟着变，不能等关掉重开（只有非模态那几个会变）
         self.restyle_open_dialogs(theme)
 
@@ -3487,6 +3553,7 @@ class NovelMaster(QMainWindow):
         if queue is not None:
             queue.set_rate(rate)
             queue.set_volume(volume)
+        self.apply_tts_overlay_settings()
         self.update_speech_controls()
 
     def update_speech_controls(self):
@@ -3502,6 +3569,10 @@ class NovelMaster(QMainWindow):
                 action.setEnabled(enabled)
         for action in (getattr(self, "speech_auto_next_action", None),
                        getattr(self, "speech_highlight_action", None),
+                       # 浮窗「显示」跟朗读一起禁用：没引擎时它只能显示
+                       # 「（还没有朗读内容）」，开着反而让人以为坏了。
+                       # 字号 / 透明度 / 穿透那几个不在这里——它们随时能调
+                       getattr(self, "tts_overlay_action", None),
                        getattr(self, "speech_voice_action", None)):
             if action is not None:
                 action.setEnabled(enabled)
@@ -3860,10 +3931,15 @@ class NovelMaster(QMainWindow):
         if not (queue.active or continues):
             if queue.sentence_count:
                 queue.load([], 0)
+            # 空闲时翻章会把句子表清空，浮窗上的当前句也跟着作废，
+            # 否则会一直挂着上一章的句子（章节名已经换掉了，更显得别扭）
+            self._sync_tts_overlay()
             return
         queue.load(self.speech_sentences(), 0)
         if continues and not queue.active:
             queue.start(0)
+        # 换章之后浮窗上的章节名 / 当前句都得跟着换
+        self._sync_tts_overlay()
 
     # ---- 播放控制 ----
 
@@ -3942,6 +4018,184 @@ class NovelMaster(QMainWindow):
         collapsed = bool(collapsed)
         self.config_manager.set("tts_bar_collapsed", collapsed)
         self.tts_bar.set_collapsed(collapsed)
+
+    # ---- 朗读浮窗 ----
+
+    def apply_tts_overlay_settings(self):
+        """把配置里的浮窗参数套到控件上（``apply_settings`` 末尾调用）
+
+        字号 / 透明度 / 显示内容 / 穿透全都走这一条路：导入配置或改设置之后
+        不必重启就能对上号。
+        """
+        overlay = getattr(self, "tts_overlay", None)
+        if overlay is None:
+            return
+        overlay.set_overlay_width(self.config_manager.get("tts_overlay_width",
+                                                          WIDTH_DEFAULT))
+        overlay.set_font_size(self.config_manager.get("tts_overlay_font_size",
+                                                      FONT_SIZE_DEFAULT))
+        overlay.set_opacity_percent(self.config_manager.get("tts_overlay_opacity",
+                                                            OPACITY_DEFAULT))
+        overlay.set_context_enabled(
+            bool(self.config_manager.get("tts_overlay_context", False)))
+        overlay.set_click_through(
+            bool(self.config_manager.get("tts_overlay_click_through", False)))
+        self._sync_overlay_actions()
+        self._sync_tts_overlay()
+
+    def toggle_tts_overlay(self, checked=None):
+        """显示 / 隐藏朗读浮窗（菜单里的那个勾）"""
+        if checked is None:
+            checked = not self.tts_overlay.isVisible()
+        if checked:
+            self.show_tts_overlay()
+        else:
+            self.hide_tts_overlay()
+
+    def show_tts_overlay(self):
+        """显示浮窗：内容先填好再露面，位置按上次记下的坐标
+
+        记住的那台显示器要是拔了，控件自己会退回主屏右下角（见
+        :meth:`enm.ui.speech_overlay.SpeechOverlay.resolve_position`）。
+        """
+        overlay = self.tts_overlay
+        self._sync_tts_overlay()
+        theme = getattr(self, "_current_theme", None)
+        if theme:
+            overlay.apply_ui_theme(theme)
+        overlay.show_overlay(
+            self.config_manager.get("tts_overlay_geometry", []))
+        self._sync_overlay_actions()
+
+    def hide_tts_overlay(self):
+        """藏起浮窗（菜单勾选跟着取消）"""
+        self.tts_overlay.hide_overlay()
+        self._sync_overlay_actions()
+
+    def open_tts_overlay_dialog(self):
+        """打开「浮窗设置」（字号 / 宽度 / 不透明度 / 显示内容 / 穿透）
+
+        对话框只负责取值，配置与控件由这里统一更新；点「取消」就按磁盘上的
+        值重新套一遍 —— 和排版设置一个套路，半路关掉不会留下脏状态。
+        """
+        overlay = self.tts_overlay
+        dialog = TtsOverlaySettingsDialog(
+            font_size=overlay.font_size(),
+            width=overlay.overlay_width(),
+            opacity=overlay.opacity_percent(),
+            context_enabled=overlay.context_enabled(),
+            click_through=overlay.click_through(),
+            parent=self,
+            ui_theme=self.theme_manager.get_theme(self.current_theme_name()),
+            titlebar_theme=self.dialog_titlebar_theme())
+
+        accepted = dialog.exec_() == QDialog.Accepted
+        if not accepted:
+            # 取消：界面本来就没被改过，保险起见再对齐一次磁盘上的值
+            self.apply_tts_overlay_settings()
+            return
+
+        values = dialog.values()
+        self.config_manager.set("tts_overlay_font_size", values["font_size"])
+        self.config_manager.set("tts_overlay_width", values["width"])
+        self.config_manager.set("tts_overlay_opacity", values["opacity"])
+        self.config_manager.set("tts_overlay_context", values["context"])
+        self.config_manager.set("tts_overlay_click_through",
+                                values["click_through"])
+        self.apply_tts_overlay_settings()
+        self.logger.log(f"浮窗设置: 字号 {values['font_size']}px、宽度 "
+                        f"{values['width']}px、不透明度 {values['opacity']}%")
+
+    def step_tts_overlay_font(self, step):
+        """浮窗字号加 / 减一档"""
+        self.tts_overlay.set_font_size(
+            self.tts_overlay.font_size() + int(step) * FONT_SIZE_STEP)
+
+    def step_tts_overlay_opacity(self, step):
+        """浮窗不透明度加 / 减一档"""
+        self.tts_overlay.set_opacity_percent(
+            self.tts_overlay.opacity_percent() + int(step) * OPACITY_STEP)
+
+    def set_tts_overlay_font_size(self, size):
+        """用户调了字号：写配置（下次打开照旧）"""
+        self.config_manager.set("tts_overlay_font_size", int(size))
+
+    def set_tts_overlay_opacity(self, percent):
+        """用户调了不透明度：写配置"""
+        self.config_manager.set("tts_overlay_opacity", int(percent))
+
+    def set_tts_overlay_context(self, enabled):
+        """切「只显示当前句 / 连前后句一起显示」"""
+        enabled = bool(enabled)
+        self.config_manager.set("tts_overlay_context", enabled)
+        self.tts_overlay.set_context_enabled(enabled)
+        self._sync_overlay_actions()
+
+    def set_tts_overlay_click_through(self, enabled):
+        """开 / 关鼠标穿透（开着时浮窗收不到右键，只能从菜单关回来）"""
+        enabled = bool(enabled)
+        self.config_manager.set("tts_overlay_click_through", enabled)
+        self.tts_overlay.set_click_through(enabled)
+        self._sync_overlay_actions()
+
+    def _on_tts_overlay_moved(self, position):
+        """浮窗被拖过之后记住绝对坐标（多显示器时是全局坐标）"""
+        self.config_manager.set("tts_overlay_geometry",
+                                [position.x(), position.y()])
+
+    def _sync_overlay_actions(self):
+        """把浮窗的真实状态同步到菜单勾选上（阻塞信号，避免再绕一圈）"""
+        overlay = getattr(self, "tts_overlay", None)
+        if overlay is None:
+            return
+        pairs = (
+            (getattr(self, "tts_overlay_action", None), overlay.isVisible()),
+            (getattr(self, "tts_overlay_context_action", None),
+             overlay.context_enabled()),
+            (getattr(self, "tts_overlay_click_action", None),
+             overlay.click_through()),
+        )
+        for action, checked in pairs:
+            if action is None or action.isChecked() == checked:
+                continue
+            action.blockSignals(True)
+            action.setChecked(checked)
+            action.blockSignals(False)
+        # 朗读条上那个「浮窗」按钮也是一份勾选状态
+        bar = getattr(self, "tts_bar", None)
+        if bar is not None:
+            bar.set_overlay_active(overlay.isVisible())
+
+    def _sync_tts_overlay(self):
+        """把「当前句 + 前后句 + 进度 + 章节名」推给浮窗
+
+        浮窗藏着的时候也照推：这些内容一直在变，等打开时才填会先闪一下旧句子。
+        """
+        overlay = getattr(self, "tts_overlay", None)
+        if overlay is None:
+            return
+        queue = self._tts_queue
+        spans = list(queue.spans) if queue is not None else []
+        index = queue.current_index if queue is not None else -1
+        total = len(spans)
+        current = previous = following = ""
+        if 0 <= index < total:
+            current = spans[index].text
+            if index > 0:
+                previous = spans[index - 1].text
+            if index + 1 < total:
+                following = spans[index + 1].text
+        overlay.set_sentence(current, previous, following)
+        overlay.set_progress(index, total)
+        overlay.set_state(self._speech_state)
+        overlay.set_chapter_title(self._current_chapter_title())
+
+    def _current_chapter_title(self):
+        """当前章节标题（没打开书时是空字符串）"""
+        reader = self.current_reader
+        if reader is None:
+            return ""
+        return self.chapter_title_of(reader, self.current_chapter_index())
 
     # ---- 朗读范围（v1.3.7） ----
 
@@ -4361,6 +4615,11 @@ class NovelMaster(QMainWindow):
 
     def shutdown_speech(self):
         """停掉朗读并释放引擎（关窗口时调用）"""
+        # 浮窗是独立顶层窗口：主窗口退出时必须显式收掉，否则它会留在桌面上
+        overlay = getattr(self, "tts_overlay", None)
+        if overlay is not None:
+            overlay.hide_overlay()
+            self._sync_overlay_actions()
         queue = self._tts_queue
         self._tts_queue = None
         self._tts_backend = None
@@ -4424,11 +4683,13 @@ class NovelMaster(QMainWindow):
         queue = self._tts_queue
         total = queue.sentence_count if queue is not None else 0
         self.tts_bar.set_position(index, total)
+        self._sync_tts_overlay()
 
     def on_speech_state_changed(self, state):
         """朗读状态变化：刷新按钮文案与朗读条，并维护阅读时长计时"""
         self._speech_state = state
         self.tts_bar.set_state(state)
+        self._sync_tts_overlay()
         self._refresh_speech_action_text()
         # 系统媒体面板上的播放 / 暂停状态（也决定系统送回 PLAY 还是 PAUSE）
         self.refresh_media_panel()
@@ -4506,7 +4767,26 @@ class NovelMaster(QMainWindow):
         bar.collapsed_changed.connect(self.set_speech_bar_collapsed)
         bar.timer_changed.connect(self.set_speech_timer)
         bar.custom_timer_requested.connect(self.ask_speech_timer_minutes)
+        # 读条右侧的「浮窗」按钮：和菜单里那一项是同一个动作
+        bar.overlay_toggled.connect(self.toggle_tts_overlay)
         for action_id, widget in bar.shortcut_widgets().items():
+            self.bind_hint(widget, action_id)
+        self.bind_hint(bar.overlay_btn, "tts.overlay_toggle")
+
+    def _connect_speech_overlay(self):
+        """朗读浮窗的按钮 / 设置项 → 朗读逻辑与配置"""
+        overlay = self.tts_overlay
+        overlay.play_clicked.connect(self.toggle_speech)
+        overlay.previous_clicked.connect(self.previous_sentence)
+        overlay.next_clicked.connect(self.next_sentence)
+        overlay.close_requested.connect(self.hide_tts_overlay)
+        overlay.settings_requested.connect(self.open_tts_overlay_dialog)
+        overlay.position_changed.connect(self._on_tts_overlay_moved)
+        overlay.font_size_changed.connect(self.set_tts_overlay_font_size)
+        overlay.opacity_changed.connect(self.set_tts_overlay_opacity)
+        overlay.context_changed.connect(self.set_tts_overlay_context)
+        overlay.click_through_changed.connect(self.set_tts_overlay_click_through)
+        for action_id, widget in overlay.shortcut_widgets().items():
             self.bind_hint(widget, action_id)
 
     def closeEvent(self, event):

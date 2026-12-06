@@ -209,6 +209,12 @@ ACTION_DEFS = (
     ShortcutDef("tts.range_chapters", "指定起止章节", GROUP_AUDIO, "",
                 READER, "弹窗选两章，从起始章连读到结束章末尾（默认未绑定）"),
 
+    # 朗读浮窗的开关。这里特意用 WINDOW 而不是 READER：浮窗开着「鼠标穿透」
+    # 的时候点不到它、右键也按不出来，这个快捷键是主窗口之外的唯一退路，
+    # 所以不能限定阅读区有焦点才生效。
+    ShortcutDef("tts.overlay_toggle", "显示/隐藏朗读浮窗", GROUP_AUDIO,
+                "Ctrl+Alt+L", WINDOW, "浮窗开了鼠标穿透时也能用它关回来"),
+
     # ---- 界面控制 ----
     ShortcutDef("view.toggle_sidebar", "显示/隐藏章节列表", GROUP_VIEW,
                 "Ctrl+B", WINDOW, "收起或展开左侧章节列表"),

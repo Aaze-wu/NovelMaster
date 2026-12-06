@@ -13,6 +13,12 @@
 * **``QLocalServer`` 命名管道**：后启动的那一个靠它把「有人又点了一次」告诉先启动的实例。
   Windows 上命名管道随最后一个句柄一起消失，不会像 Unix socket 文件那样残留。
 
+**发行版和开发运行刻意用两套名字**：调用方按「是不是冻结/编译过的可执行文件」在
+``APP_ID`` 与 ``APP_ID_DEV`` 之间二选一（见 ``NovelMaster.main``）。判别键是
+「冻结与否」，**不是 ``DEBUG_MODE``** —— 正式安装包也常常不带 ``--debug`` 启动，
+拿它当判据会让发行版落进开发通道。两套名字 ⇒ 互斥体与管道都不同 ⇒ 一边 `python
+NovelMaster.py` 一边开着装好的发行版时，两个进程都活着（这是要的行为，不是漏判）。
+
 用法（顺序有讲究，见各方法注释）::
 
     guard = SingleInstance()
@@ -28,6 +34,12 @@ import sys
 import time
 
 APP_ID = "NovelMaster"
+
+#: 开发运行的通道名（发行版用上面的 ``APP_ID``）。名字不同 ⇒ 互斥体、管道
+#: 都不同 ⇒ 「一边跑脚本一边开着装好的发行版」互不影响（见 ``NovelMaster.main``）。
+#: 这里只提供常量，用哪个由调用方按「是否冻结成可执行文件」决定 —— 本模块
+#: 不 import ``enm``，也就不该去猜 ``DEBUG_MODE``（正式安装包也常常不带 --debug）。
+APP_ID_DEV = "NovelMaster-dev"
 
 #: ``CreateMutexW`` 通过 ``GetLastError`` 报告「同名互斥体已经存在」
 _ERROR_ALREADY_EXISTS = 183

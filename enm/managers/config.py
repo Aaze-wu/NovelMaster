@@ -63,6 +63,23 @@ class ConfigManager:
             "tts_auto_scroll": True,
             "tts_split_max_chars": 120,
             "tts_bar_collapsed": False,
+            # 朗读浮窗（桌面歌词式置顶小窗，见 enm.ui.speech_overlay）：
+            # 浮窗**不记住「开着」这件事**：它是置顶窗口，一启动就自己冒出来会挡住
+            # 别人的东西，所以每次都得靠菜单 / 按钮手动打开，这里只存位置与显示参数。
+            # * tts_overlay_geometry —— 浮窗的绝对坐标 [x, y]（**空列表表示还没放过**，
+            #   第一次打开落在主屏右下；存的坐标落在已经拔掉的显示器上也回主屏右下）
+            # * tts_overlay_width —— 浮窗宽度（像素）
+            # * tts_overlay_opacity —— 不透明度百分比（30 ~ 100，100 = 完全不透明）
+            # * tts_overlay_font_size —— 正文字号（像素，11 ~ 44）
+            # * tts_overlay_context —— 是否连前后各一句一起显示（关着只显示当前句）
+            # * tts_overlay_click_through —— 鼠标穿透：点浮窗等于点它下面的窗口。
+            #   默认关闭，打开后浮窗自己收不到鼠标事件，只能在主窗口菜单里关掉
+            "tts_overlay_geometry": [],
+            "tts_overlay_width": 560,
+            "tts_overlay_opacity": 90,
+            "tts_overlay_font_size": 20,
+            "tts_overlay_context": False,
+            "tts_overlay_click_through": False,
             # 托盘与全局媒体键（v1.3.9）：
             # * tray_enabled —— 显示系统托盘图标（关掉就完全退回旧行为）
             # * tray_close_to_tray —— 关闭窗口时只是藏到托盘（默认关闭：默认行为
