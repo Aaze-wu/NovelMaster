@@ -3,6 +3,7 @@
 from .book_identity import (build_identity, chapter_index_in, match_strength,
                             normalise_title, record_identity)
 from .config import ConfigManager
+from . import file_association
 from .language import LanguageManager
 from .progress import (BOOK_KEY_PREFIX, ReadingProgressManager,
                        format_timestamp, merge_records, record_covers_file,
@@ -24,6 +25,7 @@ from .theme import (BUILTIN_NAME_KEYS, BUILTIN_THEMES, COLOR_FIELDS,
                     validate_theme)
 
 __all__ = ["ConfigManager", "LanguageManager", "ReadingProgressManager",
+           "file_association",
            "ThemeManager", "Pronouncer", "PronEntry", "PronFix",
            "BUILTIN_RULES", "LAYER_USER", "LAYER_RULE", "LAYER_AUTO",
            "get_pronouncer", "reset_pronouncer", "auto_available",

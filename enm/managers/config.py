@@ -123,7 +123,15 @@ class ConfigManager:
             #   自动问，免得每次重启都打一次 GitHub 接口
             "auto_check_update": False,
             "update_mirror": "",
-            "update_last_check": 0
+            "update_last_check": 0,
+            # 文件关联 / 「打开方式」（v1.6.0，见 enm.managers.file_association）：
+            # * file_association_extensions —— 上次在对话框里勾选的扩展名；
+            #   空列表表示「还没选过」，打开对话框时默认全选
+            # * 其余三个是三种注册方式各自的开关（默认全开）
+            "file_association_extensions": [],
+            "file_association_open_with": True,
+            "file_association_set_default": True,
+            "file_association_context_menu": True
         }
         self.config = self.load_config()
     

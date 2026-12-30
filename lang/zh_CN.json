@@ -102,7 +102,8 @@
     "about": "关于",
     "check_update": "检查更新…",
     "auto_check_update": "启动时检查更新",
-    "update_mirror": "更新下载镜像…"
+    "update_mirror": "更新下载镜像…",
+    "file_association": "文件关联与打开方式…"
   },
   "toolbar": {
     "main": "主工具栏",
@@ -788,5 +789,33 @@
     "down_done": "安装包下载完成。",
     "cancelled": "已取消下载。",
     "down_failed": "下载失败：{error}"
+  },
+  "open_with": {
+    "title": "文件关联与打开方式",
+    "intro": "勾选要让 NovelMaster 打开的扩展名，以及要注册的方式。所有条目都写在当前用户（HKCU）下，不需要管理员权限。",
+    "status_registered": "目前已注册：{extensions}",
+    "status_not_registered": "目前还没有注册任何扩展名。",
+    "extensions_title": "关联的扩展名：",
+    "select_all": "全选",
+    "clear_all": "全不选",
+    "selected_count": "已选 {count} / {total}",
+    "capability_open_with": "加入「打开方式」候选列表（右键 → 打开方式）",
+    "capability_context_menu": "右键菜单添加「用 NovelMaster 打开」",
+    "capability_default": "设为默认打开程序",
+    "capability_default_hint": "Windows 10/11 的默认程序由系统记录并带校验，第三方程序改不了。这里能做的是把 NovelMaster 登记为候选，并在系统还没有为某个扩展名指定默认程序时把它设为默认；已经被系统指定了别的程序的扩展名，请到「设置 → 应用 → 默认应用」里手动改。",
+    "note_user_choice": "如果某个扩展名之前用别的程序打开过，Windows 可能仍会沿用原来的默认程序；「打开方式」和右键菜单不受影响。",
+    "context_menu_label": "用 NovelMaster 打开",
+    "progid_description": "NovelMaster 电子书",
+    "capabilities_description": "用 NovelMaster 打开电子书与文档",
+    "menu_unavailable_platform": "文件关联只支持 Windows。",
+    "menu_unavailable_source": "源码运行时不支持注册文件关联，请使用安装包版本。",
+    "menu_unavailable_exe": "找不到当前程序的可执行文件，无法注册文件关联。",
+    "menu_register_failed": "写入文件关联失败（注册表被拒绝）。",
+    "applied": "已注册 {count} 个扩展名。",
+    "blocked_item": "{extension}（当前默认：{program}）",
+    "blocked": "以下扩展名已被系统的默认打开方式占用，本次没有抢到：{extensions}。请到「设置 → 应用 → 默认应用」里把默认程序改成 NovelMaster。",
+    "failed": "部分操作失败：{error}",
+    "unregistered": "已移除 NovelMaster 注册的文件关联。",
+    "missing_file": "找不到要打开的文件：\n{path}"
   }
 }

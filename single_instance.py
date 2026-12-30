@@ -12,6 +12,8 @@
   名字带 ``Local\\`` 前缀 ⇒ 作用域就是**当前登录会话**，两个用户各跑各的不互相干扰。
 * **``QLocalServer`` 命名管道**：后启动的那一个靠它把「有人又点了一次」告诉先启动的实例。
   Windows 上命名管道随最后一个句柄一起消失，不会像 Unix socket 文件那样残留。
+  通道里可以带一行命令：旧式 ``activate`` 只唤回窗口；``{"action": "open", "path": ...}``
+  让主实例顺手把文件打开（注册「打开方式」后双击第二个文件走的就是这条路）。
 
 **发行版和开发运行刻意用两套名字**：调用方按「是不是冻结/编译过的可执行文件」在
 ``APP_ID`` 与 ``APP_ID_DEV`` 之间二选一（见 ``NovelMaster.main``）。判别键是
@@ -30,6 +32,8 @@ NovelMaster.py` 一边开着装好的发行版时，两个进程都活着（这�
 """
 
 import ctypes
+import inspect
+import json
 import sys
 import time
 
@@ -76,6 +80,21 @@ def session_id():
     return sid.value if ok else 0
 
 
+def _accepts_payload(callback):
+    """回调能不能接住一个 payload 参数（兼容只写 ``def activate():`` 的旧回调）"""
+    try:
+        params = inspect.signature(callback).parameters
+    except (TypeError, ValueError):
+        # 拿不到签名就按「能接」处理：真接不住时宁可让调用方看见报错
+        return True
+    for param in params.values():
+        if param.kind in (param.POSITIONAL_ONLY,
+                          param.POSITIONAL_OR_KEYWORD,
+                          param.VAR_POSITIONAL):
+            return True
+    return False
+
+
 class SingleInstance:
     """单实例判定 + 唤醒通道。
 
@@ -89,6 +108,10 @@ class SingleInstance:
         self._server = None
         self._activate = None
         self._connections = []
+        # 每个连接各攒各的输入：数据可能分几次到，一行收齐才解析
+        self._buffers = {}
+        self._delivered = {}
+        self._wants_payload = False
 
     # ------------------------------------------------------------------
     # 命名
@@ -137,15 +160,17 @@ class SingleInstance:
     # 阶段二：主实例开启管道（必须在 QApplication 建好之后调用）
     # ------------------------------------------------------------------
     def serve(self, activate):
-        """开启命名管道；每收到一次连接就调用 ``activate()``。
+        """开启命名管道；每收到一条命令就调用 ``activate(payload)``。
 
-        ``activate`` 就是「把窗口叫回前台」的回调。客户端连上来这一事实本身就是
-        激活信号，所以这里不依赖读到的内容（收到什么都丢掉），
-        命令行的转发留给以后需要时再解析。
+        ``activate`` 是「把窗口叫回前台」的回调：能接参数时收到解析后的命令字典
+        （``{"action": "activate"}`` 或 ``{"action": "open", "path": "..."}``）；
+        只写了无参签名的旧回调照旧不带参数调用。客户端连上来却什么都没写就断开时，
+        退回老语义「连接本身即激活」，保证旧版本客户端也能叫醒新版本主实例。
         """
         from PyQt5.QtNetwork import QLocalServer
 
         self._activate = activate
+        self._wants_payload = _accepts_payload(activate)
         server = QLocalServer()
         # 主实例是新起的：清掉可能残留的 socket 文件（Windows 上是空操作，
         # 命名管道随进程消失，不会残留）。
@@ -163,41 +188,100 @@ class SingleInstance:
             if conn is None:
                 break
             self._connections.append(conn)
+            self._buffers[conn] = bytearray()
+            self._delivered[conn] = False
             conn.readyRead.connect(lambda c=conn: self._drain(c))
-            conn.disconnected.connect(lambda c=conn: self._forget(c))
+            conn.disconnected.connect(lambda c=conn: self._on_disconnected(c))
+            # 数据可能已经跟着连接一起到了，也可能等会儿才来（readyRead）
             self._drain(conn)
-        if self._activate is not None:
-            self._activate()
 
-    def _drain(self, conn):
+    def _on_disconnected(self, conn):
+        # 断开前把最后一点缓冲读完；一行都没收到的连接按「连接即激活」处理
+        self._drain(conn, flush=True)
+        if conn in self._delivered and not self._delivered[conn]:
+            self._deliver({"action": "activate"})
+        self._forget(conn)
+
+    def _drain(self, conn, flush=False):
         try:
-            conn.readAll()
+            data = bytes(conn.readAll())
         except RuntimeError:  # 连接已经被删掉了
-            pass
+            return
+        buf = self._buffers.get(conn)
+        if buf is None:
+            return
+        if data:
+            buf.extend(data)
+        while True:
+            idx = buf.find(b"\n")
+            if idx < 0:
+                break
+            line = bytes(buf[:idx])
+            del buf[:idx + 1]
+            if line.strip():
+                self._deliver(self._parse_message(line))
+                self._delivered[conn] = True
+        if flush and buf.strip():
+            # 客户端没带换行就断了：最后这点也算一条命令
+            line = bytes(buf)
+            buf.clear()
+            self._deliver(self._parse_message(line))
+            self._delivered[conn] = True
+
+    @staticmethod
+    def _parse_message(raw):
+        """解析一行命令；认不出来的内容一律当成普通的「叫回窗口」"""
+        text = raw.decode("utf-8", "replace").strip()
+        if not text or text == "activate":
+            return {"action": "activate"}
+        try:
+            data = json.loads(text)
+        except (TypeError, ValueError):
+            return {"action": "activate"}
+        if isinstance(data, dict) and isinstance(data.get("action"), str):
+            return data
+        return {"action": "activate"}
+
+    def _deliver(self, payload):
+        if self._activate is None:
+            return
+        if self._wants_payload:
+            self._activate(payload)
+        else:
+            self._activate()
 
     def _forget(self, conn):
         if conn in self._connections:
             self._connections.remove(conn)
+        self._buffers.pop(conn, None)
+        self._delivered.pop(conn, None)
         conn.deleteLater()
 
     # ------------------------------------------------------------------
     # 阶段三：从进程唤醒主实例
     # ------------------------------------------------------------------
-    def wake_primary(self, timeout_ms=1500):
-        """把「有人又启动了一次」告诉主实例，返回是否送达。
+    def wake_primary(self, timeout_ms=1500, open_path=None):
+        """把「有人又启动了本程序」告诉主实例，返回是否送达。
 
+        ``open_path`` 为空时只唤回窗口（老行为）；给了路径就请主实例顺手打开它。
         主实例从 ``claim()`` 到 ``serve()`` 之间有一小段管道还没开的空隙
         （中间要建 ``QApplication``），所以这里按 ``timeout_ms`` 重试，
         既覆盖这段空隙，也覆盖「用户连点两下」的情况。
         """
         from PyQt5.QtNetwork import QLocalSocket
 
+        if open_path:
+            message = json.dumps({"action": "open", "path": str(open_path)})
+        else:
+            message = "activate"
+        data = (message + "\n").encode("utf-8")
+
         deadline = time.monotonic() + timeout_ms / 1000.0
         while True:
             sock = QLocalSocket()
             sock.connectToServer(self._pipe_name())
             if sock.waitForConnected(200):
-                sock.write(b"activate\n")
+                sock.write(data)
                 sock.flush()
                 sock.waitForBytesWritten(300)
                 sock.disconnectFromServer()

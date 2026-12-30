@@ -49,6 +49,11 @@
   发布页下载；下载会**自动测速挑最快的地址**（直连与内置 `gh-proxy.com` 镜像竞速），
   慢的话**自动开多连接分段下**（最多 16 条），还能**断点续传**；
   GitHub 直连慢可在设置里再填一个下载镜像前缀
+- 🔗 **文件关联与「打开方式」（v1.6.0）**: 安装包版本可在「设置 → 文件关联与打开方式」
+  里勾选扩展名与注册方式（加入「打开方式」候选 / 右键菜单「用 NovelMaster 打开」 /
+  设为默认打开程序），全部写在当前用户 HKCU 下，不需要管理员权限；注册后双击关联
+  文件即可直接打开，程序已在运行时再次打开文件会把窗口叫回前台并打开该文件；
+  详见[文件关联与打开方式](#文件关联与打开方式v160)
 - 🔧 **高度可定制**: 字体、颜色、布局等均可自定义
 - 🖥️ **现代化界面**: 基于 PyQt5 的现代化 GUI
 
@@ -190,6 +195,8 @@ PowerShell 版本与其参数完全对应：
 10. **语言切换**: 点击"视图" → "语言"，选择"简体中文 / English"，界面立即刷新
 11. **朗读**: 点“朗读”菜单（或按 `Space`）开始 / 暂停，阅读区下方的朗读条上有
     停止、上一句 / 下一句、语速与两个开关；详见[朗读功能](#朗读功能tts)
+12. **文件关联**: 安装包版本可在“设置” → “文件关联与打开方式”勾选要让 NovelMaster
+    打开的扩展名与注册方式；详见[文件关联与打开方式](#文件关联与打开方式v160)
 
 ### 快捷键
 
@@ -766,6 +773,34 @@ Kokoro 约 140 MB（解压后 200 MB 上下）。只有解压后的模型目录�
 | `tray_notice_shown` | `false` | 第一次收进托盘的气泡提示是否已经提示过 |
 | `media_keys_enabled` | `false` | 是否启用全局媒体键 |
 
+## 文件关联与打开方式（v1.6.0）
+
+安装包版本（以及任何被 Nuitka 编译过的可执行文件）可以在“设置” →
+“文件关联与打开方式”里注册系统集成；直接运行 `python NovelMaster.py` 时菜单项会置灰，
+悬浮提示里写明原因（源码运行没有稳定的 exe 路径可写进注册表）。
+
+对话框里可以勾选扩展名（默认全选，含全部受支持的 16 种后缀），以及三种注册方式：
+
+| 方式 | 写到哪里 | 效果 |
+| --- | --- | --- |
+| 加入「打开方式」候选列表 | `HKCU\Software\Classes\<扩展名>\OpenWithProgids` + `HKCU\Software\Classes\NovelMaster.File` | 右键 → 「打开方式」里能看到 NovelMaster |
+| 右键菜单「用 NovelMaster 打开」 | `HKCU\Software\Classes\SystemFileAssociations\<扩展名>\shell\NovelMasterOpenWith` | 右键菜单直接多一项 |
+| 设为默认打开程序 | `HKCU\Software\Classes\<扩展名>` 默认值 + `HKCU\Software\RegisteredApplications\NovelMaster`（Capabilities） | 没有系统级默认程序占用时，双击即用 NovelMaster 打开 |
+
+- **只写 HKCU**：不需要管理员权限，也不会改动机器上其它用户。
+- **全不选或三种方式都不勾 → 注销**：点确定会移除 NovelMaster 自己登记的全部条目
+  （只删自己的 ProgID / 右键菜单键 / 自己写的默认值，不动别的程序登记的内容）。
+- **Windows 10/11 的默认程序限制**：系统的 `UserChoice` 带哈希校验，第三方程序改不了。
+  如果某个扩展名已经被系统指定了别的默认程序，本次不会抢到，结果对话框会逐个列出
+  「扩展名（当前默认：xxx）」并提示到「设置 → 应用 → 默认应用」里手动修改；
+  「打开方式」候选和右键菜单不受影响。
+- **命令行直接打开**：`NovelMaster.exe book.epub`（或 `python NovelMaster.py book.epub`）
+  启动后立刻打开这本书；`--debug` / `-d` 会被当作开关跳过。Windows 的「打开方式」
+  与右键菜单把文件路径作为第一个参数传进来，走的就是这条路。
+- **单实例转发**：程序已经在跑时，再次双击另一个关联文件不会开第二个窗口，而是把
+  已有窗口叫回前台并打开该文件（通道是 `QLocalServer` 命名管道，载荷是一行
+  `{"action": "open", "path": "..."}`；只激活窗口则发 `activate`）。
+
 ## 多语言支持
 
 程序内置简体中文、繁体中文与英语，可在"视图" → "语言"中切换，**切换后界面立即刷新**
@@ -819,6 +854,7 @@ i18n.available_languages()                      # {"zh_CN": "简体中文", "zh_
 ```text
 Reader-Equb/
 ├── NovelMaster.py             # 程序入口（仅负责启动主窗口）
+├── single_instance.py        # 单实例守卫与唤醒通道（只依赖标准库 + PyQt5.QtNetwork）
 ├── enm/                      # 主程序包
 │   ├── constants.py          # 路径与全局常量
 │   ├── i18n.py               # 多语言入口（t / has / set_language）
@@ -871,7 +907,11 @@ Reader-Equb/
   `tts_auto_next_chapter` / `tts_highlight` / `tts_auto_scroll` /
   `tts_split_max_chars` / `tts_bar_collapsed`（见「朗读功能」）、
   `auto_check_update`（启动时检查更新，默认关闭）、`update_mirror`（更新下载镜像
-  前缀，默认空）与 `update_last_check`（上次自动检查的时间戳，用来保证一天最多查一次）
+  前缀，默认空）与 `update_last_check`（上次自动检查的时间戳，用来保证一天最多查一次）、
+  `file_association_extensions`（上次勾选的关联扩展名，空列表表示「全选」）、
+  `file_association_open_with` / `file_association_set_default` /
+  `file_association_context_menu`（三种注册方式的勾选状态，见「文件关联与打开方式」，
+  默认均为开启；是否已注册以注册表现查为准，不写配置）
   （朗读的**定时停止档位**只在内存里，不会写进配置文件）
 - `update/`: 已下载的更新安装包（下完会等你确认再装；取消或中断会留下 `.part`
   与 `.part.json`（各段进度），下次接着下）
@@ -1168,6 +1208,38 @@ html = inline_images(html, resolve)
 欢迎提交 Issue 和 Pull Request！
 
 ## 更新日志
+
+### v1.6.0
+
+本版新增「**文件关联与打开方式**」：把 NovelMaster 登记成受支持格式的打开方式，双击一本书就直接用
+NovelMaster 打开；程序已经在跑时会唤回已有窗口并打开那本书，不会再开第二份程序。
+
+- **入口在「设置 → 文件关联与打开方式…」**（仅安装包版本可用；用 `python NovelMaster.py` 跑源码时
+  菜单项是置灰的，悬浮提示会写明原因——源码运行没有稳定的 exe 路径可写进注册表）。对话框里可以
+  勾选要让 NovelMaster 处理的扩展名（覆盖全部 16 种受支持的后缀），上面还有三个可以分别开关的能力：
+  加入「打开方式」候选列表 / 设为默认打开程序 / 在右键菜单里加「用 NovelMaster 打开」。
+- **三种登记写在哪**：`Software\Classes\<扩展名>\OpenWithProgids` 对应「打开方式」候选；
+  `Software\Classes\SystemFileAssociations\<扩展名>\shell\…` 对应右键菜单；
+  `Software\Classes\<扩展名>` 的默认值加 `Software\RegisteredApplications` / `Capabilities`
+  对应「默认程序」（后者正是 Windows「设置 → 默认应用」能识别的方式）。
+  **全都写在当前用户（HKCU）下**，不需要管理员权限，也不动同机其他用户的设置。
+- **结果会逐项汇报**：哪些扩展名写成功、哪些失败都列出来。Windows 10/11 的默认程序由带哈希校验的
+  `UserChoice` 决定，第三方程序写不进去 ⇒ 已被系统指定了别的默认程序的扩展名会单独列成
+  「扩展名（当前默认：xxx）」，并提示去「设置 → 应用 → 默认应用」手动改；
+  这些扩展名的「打开方式」候选与右键菜单**仍然照常生效**。
+- **什么都不选 / 全部取消 = 注销**：只会移除 NovelMaster 自己登记的条目（自己的 ProgID、右键菜单键、
+  自己写下的默认值），不会碰其他程序的值。
+- **命令行直接打开**：`NovelMaster.exe book.epub` 启动后立刻打开这本书（Windows 的「打开方式」和
+  右键菜单就是这样把文件路径作为第一个参数传进来的）；`--debug` / `-d` 这类开关会被跳过。
+- **再次双击关联文件不会开第二个程序**：程序已经在运行时，新进程把
+  `{"action": "open", "path": "…"}` 交给已有进程（复用单实例唤醒通道）后立即退出，已有进程把窗口
+  从最小化 / 托盘叫回前台并打开那本书。
+- 勾选结果会被记住：`config.json` 里新增 `file_association_extensions` /
+  `file_association_open_with` / `file_association_set_default` /
+  `file_association_context_menu` 四个键，下次打开对话框沿用上次的选择。
+- **修复打包版本下菜单项是灰的**：打包后的程序取不到自己的可执行文件路径（被误判成源码运行），
+  导致「设置 → 文件关联与打开方式…」点不开。
+- 界面文案补齐简体中文 / 繁体中文 / English 三语。
 
 ### v1.5.0
 

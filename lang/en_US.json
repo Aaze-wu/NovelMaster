@@ -102,7 +102,8 @@
     "about": "About",
     "check_update": "Check for Updates…",
     "auto_check_update": "Check for Updates on Startup",
-    "update_mirror": "Update Download Mirror…"
+    "update_mirror": "Update Download Mirror…",
+    "file_association": "File Associations (Open With)…"
   },
   "toolbar": {
     "main": "Main Toolbar",
@@ -788,5 +789,33 @@
     "down_done": "Installer download complete.",
     "cancelled": "Download cancelled.",
     "down_failed": "Download failed: {error}"
+  },
+  "open_with": {
+    "title": "File Associations & Open With",
+    "intro": "Choose which extensions NovelMaster should open and how they are registered. Everything is written under the current user (HKCU), so administrator rights are not required.",
+    "status_registered": "Currently registered: {extensions}",
+    "status_not_registered": "No extensions are registered yet.",
+    "extensions_title": "Associated extensions:",
+    "select_all": "Select all",
+    "clear_all": "Clear all",
+    "selected_count": "Selected {count} / {total}",
+    "capability_open_with": "Add to the \"Open with\" list (right-click -> Open with)",
+    "capability_context_menu": "Add \"Open with NovelMaster\" to the right-click menu",
+    "capability_default": "Set as the default program",
+    "capability_default_hint": "On Windows 10/11 the default program is stored by the system with a hash check, so third-party apps cannot change it. What this can do is register NovelMaster as a candidate and set it as the default where the system has not assigned another default for an extension; for extensions already assigned to another program, change it manually in Settings -> Apps -> Default apps.",
+    "note_user_choice": "If an extension was previously opened by another program, Windows may keep using that default; the \"Open with\" list and the right-click menu are unaffected.",
+    "context_menu_label": "Open with NovelMaster",
+    "progid_description": "NovelMaster e-book",
+    "capabilities_description": "Open e-books and documents with NovelMaster",
+    "menu_unavailable_platform": "File associations are only supported on Windows.",
+    "menu_unavailable_source": "Registering file associations is not available when running from source; please use the installed package.",
+    "menu_unavailable_exe": "The executable of the running program was not found; file associations cannot be registered.",
+    "menu_register_failed": "Failed to write file associations (the registry rejected the change).",
+    "applied": "Registered {count} extension(s).",
+    "blocked_item": "{extension} (current default: {program})",
+    "blocked": "These extensions are already taken by another default program and were not changed: {extensions}. Change the default to NovelMaster in Settings -> Apps -> Default apps.",
+    "failed": "Some operations failed: {error}",
+    "unregistered": "Removed the file associations registered by NovelMaster.",
+    "missing_file": "The file to open was not found:\n{path}"
   }
 }

@@ -26,6 +26,7 @@ from ..managers import (ConfigManager, DEFAULT_PARAGRAPH_SPACING,
 from ..managers.book_identity import (FINGERPRINT_SAMPLE, build_identity,
                                       chapter_index_in,
                                       normalise_chapter_title)
+from ..managers import file_association as file_association_manager
 from ..managers import tts_models
 from ..managers import update as update_manager
 from ..managers.gamepad import (GamepadController, gamepad_connected,
@@ -48,6 +49,7 @@ from .chapter_tree import ChapterTree
 from .continue_dialog import ContinueReadingDialog
 from .dialog_help_button import install as install_dialog_help_filter
 from .dialog_titlebar import install as install_dialog_titlebar_filter
+from .file_association_dialog import FileAssociationDialog
 from .qt_translations import install as install_qt_translations
 from .reader_typography import apply_reader_typography
 from .shortcut_dialog import ShortcutSettingsDialog
@@ -1060,6 +1062,8 @@ class NovelMaster(QMainWindow):
         # 手柄菜单项的提示（「已连接 / 未连接」是实时状态，走的是函数绑定，
         # 这里再补一次）
         self.refresh_gamepad_tip()
+        # 文件关联菜单项的提示（「源码运行不支持」这类不可用原因也得跟着换语言）
+        self._refresh_file_association_action()
         # 托盘提示与菜单文案（显示 / 隐藏、退出）
         self._refresh_tray()
     
@@ -1377,6 +1381,13 @@ class NovelMaster(QMainWindow):
         settings_menu.addAction(self.auto_check_update_action)
         settings_menu.addAction(self.make_action("menu.update_mirror",
                                                  self.set_update_mirror))
+        settings_menu.addSeparator()
+
+        # 文件关联与「打开方式」：只写 HKCU，且只允许安装包版本
+        self.file_association_action = self.make_action(
+            "menu.file_association", self.open_file_association_dialog)
+        settings_menu.addAction(self.file_association_action)
+        self._refresh_file_association_action()
         
         # 语言设置（选项来自 i18n.available_languages，新增语言无需改这里）
         self.language_menu = self.add_menu(settings_menu, "menu.language")
@@ -1544,6 +1555,99 @@ class NovelMaster(QMainWindow):
             return
         self.refresh_shortcuts()
         self.logger.log("快捷键设置已更新")
+
+    # ---------------- 文件关联与「打开方式」（v1.6.0） ----------------
+
+    def _refresh_file_association_action(self):
+        """文件关联菜单项的可用性与悬浮提示。
+
+        源码运行（没有稳定的 exe 路径）时置灰，并把不可用原因写在提示里；
+        可用时不显示提示。切换语言后也要重刷一次，提示文字才会跟着变。
+        """
+        action = getattr(self, "file_association_action", None)
+        if action is None:
+            return
+        reason = file_association_manager.unavailable_reason()
+        action.setEnabled(not reason)
+        action.setToolTip(i18n.t(reason) if reason else "")
+
+    def open_file_association_dialog(self):
+        """「设置 → 文件关联与打开方式」：勾选扩展名与三种注册方式"""
+        reason = file_association_manager.unavailable_reason()
+        if reason:
+            QMessageBox.information(
+                self, i18n.t("open_with.title", default="文件关联与打开方式"),
+                i18n.t(reason))
+            return
+
+        saved = self.config_manager.get("file_association_extensions", []) or []
+        dialog = FileAssociationDialog(
+            extensions=saved or None,
+            include_in_open_with=bool(self.config_manager.get(
+                "file_association_open_with", True)),
+            set_default=bool(self.config_manager.get(
+                "file_association_set_default", True)),
+            add_context_menu=bool(self.config_manager.get(
+                "file_association_context_menu", True)),
+            registered=file_association_manager.registered_extensions(),
+            parent=self,
+            ui_theme=self.theme_manager.get_theme(self.current_theme_name()),
+            titlebar_theme=self.dialog_titlebar_theme())
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        values = dialog.values()
+        extensions = list(values["extensions"])
+        self.config_manager.set("file_association_extensions", extensions)
+        self.config_manager.set("file_association_open_with",
+                                values["include_in_open_with"])
+        self.config_manager.set("file_association_set_default",
+                                values["set_default"])
+        self.config_manager.set("file_association_context_menu",
+                                values["add_context_menu"])
+
+        capabilities = (values["include_in_open_with"], values["set_default"],
+                        values["add_context_menu"])
+        if not extensions or not any(capabilities):
+            report = file_association_manager.unregister()
+            self._show_file_association_report(report, unregistered=True)
+            return
+
+        report = file_association_manager.apply(
+            extensions,
+            include_in_open_with=values["include_in_open_with"],
+            set_default=values["set_default"],
+            add_context_menu=values["add_context_menu"])
+        self._show_file_association_report(report)
+
+    def _show_file_association_report(self, report, unregistered=False):
+        """把注册 / 注销的结果如实告诉用户（含被系统默认程序拦下的扩展名）"""
+        if unregistered and report.ok:
+            QMessageBox.information(self, i18n.t("common.info"),
+                                    i18n.t("open_with.unregistered"))
+            return
+
+        lines = []
+        if report.reason:
+            lines.append(i18n.t(report.reason))
+        elif not unregistered:
+            lines.append(i18n.t("open_with.applied",
+                                count=len(report.applied)))
+        if report.blocked:
+            separator = i18n.t("common.list_separator", default="、")
+            details = separator.join(
+                i18n.t("open_with.blocked_item", extension=ext,
+                       program=program)
+                for ext, program in report.blocked.items())
+            lines.append(i18n.t("open_with.blocked", extensions=details))
+        if report.errors:
+            lines.append(i18n.t("open_with.failed",
+                                error="\n".join(report.errors)))
+        text = "\n\n".join(lines)
+        if report.ok:
+            QMessageBox.information(self, i18n.t("common.info"), text)
+        else:
+            QMessageBox.warning(self, i18n.t("common.warning"), text)
     
     # 鼠标键落在这些可编辑控件里时不触发动作：鼠标按在输入框 / 微调框 /
     # 下拉框 / 可编辑文本区里是「放光标 / 选内容」，不该顺手翻一章
@@ -1891,6 +1995,30 @@ class NovelMaster(QMainWindow):
             interval = self.config_manager.get("auto_save_interval", 30) * 1000  # 转换为毫秒
             self.auto_save_timer.start(interval)
     
+    def open_external_file(self, file_path):
+        """打开外部传来的文件（命令行参数 / 再次启动转发，见 ``NovelMaster.py``）。
+
+        双击关联文件、拖到程序图标上、或者程序已经在跑时再双击一个文件，最终
+        都走这里：先把窗口叫回前台，再交给 :meth:`load_file` 打开。路径不存在
+        或不是文件时只提示，不动当前正在读的书。
+        """
+        if not file_path:
+            return
+        try:
+            path = Path(file_path).expanduser()
+        except (TypeError, ValueError, OSError) as exc:
+            self.logger.log(f"外部传入的文件路径无效: {file_path!r} - {exc}", "WARN")
+            return
+        if not path.is_file():
+            self.logger.log(f"外部要求打开的文件不存在: {path}", "WARN")
+            QMessageBox.warning(self, i18n.t("common.warning"),
+                                i18n.t("open_with.missing_file", path=str(path)))
+            return
+
+        self.logger.log(f"打开外部指定的文件: {path}")
+        self.restore_and_activate()
+        self.load_file(str(path))
+
     def open_file(self):
         """打开文件"""
         file_path, _ = QFileDialog.getOpenFileName(

@@ -102,7 +102,8 @@
     "about": "關於",
     "check_update": "檢查更新…",
     "auto_check_update": "啟動時檢查更新",
-    "update_mirror": "更新下載鏡像…"
+    "update_mirror": "更新下載鏡像…",
+    "file_association": "檔案關聯與開啟方式…"
   },
   "toolbar": {
     "main": "主工具列",
@@ -786,5 +787,33 @@
     "down_done": "安裝檔下載完成。",
     "cancelled": "已取消下載。",
     "down_failed": "下載失敗：{error}"
+  },
+  "open_with": {
+    "title": "檔案關聯與開啟方式",
+    "intro": "勾選要讓 NovelMaster 開啟的副檔名，以及要註冊的方式。所有項目都寫在目前使用者（HKCU）下，不需要系統管理員權限。",
+    "status_registered": "目前已註冊：{extensions}",
+    "status_not_registered": "目前還沒有註冊任何副檔名。",
+    "extensions_title": "關聯的副檔名：",
+    "select_all": "全選",
+    "clear_all": "全不選",
+    "selected_count": "已選 {count} / {total}",
+    "capability_open_with": "加入「開啟方式」候選清單（右鍵 → 開啟方式）",
+    "capability_context_menu": "右鍵選單加入「用 NovelMaster 開啟」",
+    "capability_default": "設為預設開啟程式",
+    "capability_default_hint": "Windows 10/11 的預設程式由系統記錄並帶校驗，第三方程式無法更改。這裡能做的是把 NovelMaster 登記為候選，並在系統尚未為某個副檔名指定預設程式時設為預設；已經被系統指定了其他程式的副檔名，請到「設定 → 應用程式 → 預設應用程式」裡手動更改。",
+    "note_user_choice": "如果某個副檔名之前用其他程式開啟過，Windows 可能仍會沿用原本的預設程式；「開啟方式」與右鍵選單不受影響。",
+    "context_menu_label": "用 NovelMaster 開啟",
+    "progid_description": "NovelMaster 電子書",
+    "capabilities_description": "用 NovelMaster 開啟電子書與文件",
+    "menu_unavailable_platform": "檔案關聯只支援 Windows。",
+    "menu_unavailable_source": "原始碼執行時不支援註冊檔案關聯，請使用安裝包版本。",
+    "menu_unavailable_exe": "找不到目前程式的執行檔，無法註冊檔案關聯。",
+    "menu_register_failed": "寫入檔案關聯失敗（登錄檔被拒絕）。",
+    "applied": "已註冊 {count} 個副檔名。",
+    "blocked_item": "{extension}（目前預設：{program}）",
+    "blocked": "以下副檔名已被系統的預設開啟方式佔用，本次沒有取得：{extensions}。請到「設定 → 應用程式 → 預設應用程式」裡把預設程式改為 NovelMaster。",
+    "failed": "部分操作失敗：{error}",
+    "unregistered": "已移除 NovelMaster 註冊的檔案關聯。",
+    "missing_file": "找不到要開啟的檔案：\n{path}"
   }
 }
